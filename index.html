@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>หมุนติ๊วๆ - วงล้อสุ่มชื่อสุดหรรษา</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            peach: '#ff9a76',
+                            rose: '#ff8a5c',
+                            amber: '#ffbe76',
+                            gold: '#ffd56b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg-base: #f7f7f4;
+            --text-main: #1d1d1f;
+            --glass-bg: rgba(255, 255, 255, 0.75);
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --border-color: rgba(0, 0, 0, 0.1);
+            --pointer-color: #1d1d1f;
+        }
+
+        .dark {
+            --bg-base: #111114; 
+            --text-main: #f5f5f7;
+            --glass-bg: rgba(30, 30, 35, 0.5);
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --border-color: rgba(255, 255, 255, 0.15);
+            --pointer-color: #ffffff;
+        }
+
+        body {
+            font-family: 'Outfit', 'Noto Sans Thai', sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .ambient-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-image: 
+                radial-gradient(circle at 5% 5%, rgba(255, 154, 118, 0.18) 0%, transparent 45%),
+                radial-gradient(circle at 95% 95%, rgba(255, 216, 177, 0.22) 0%, transparent 45%);
+        }
+
+        .dark .ambient-bg {
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(255, 107, 107, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 85% 85%, rgba(255, 159, 67, 0.12) 0%, transparent 50%);
+        }
+
+        .macos-glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(60px) saturate(180%);
+            -webkit-backdrop-filter: blur(60px) saturate(180%);
+            border: 1px solid var(--border-color);
+            border-radius: 40px;
+            box-shadow: 0 30px 100px rgba(0, 0, 0, 0.08);
+            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .dark .macos-glass {
+            box-shadow: 0 30px 100px rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .macos-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+            transition: all 0.5s ease;
+        }
+
+        #wheel-container {
+            position: relative;
+            z-index: 1;
+        }
+
+        #wheel-container::before {
+            content: '';
+            position: absolute;
+            inset: -50px;
+            background: conic-gradient(from 0deg, #ff9a76, #ffd8b1, #ff6b3d, #ff9a76);
+            border-radius: 50%;
+            z-index: -1;
+            opacity: 0;
+            filter: blur(60px);
+            transition: opacity 1s ease;
+        }
+
+        #wheel-container.spinning-active::before {
+            opacity: 0.5;
+            animation: rotate-glow 2.5s linear infinite;
+        }
+
+        @keyframes rotate-glow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        #wheel-canvas {
+            border-radius: 50%;
+            filter: drop-shadow(0 20px 50px rgba(0,0,0,0.12));
+            will-change: transform;
+        }
+
+        .pointer-mac {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 55px;
+            background: var(--pointer-color);
+            clip-path: polygon(50% 100%, 15% 0, 85% 0);
+            z-index: 20;
+            filter: drop-shadow(0 5px 12px rgba(0,0,0,0.2));
+            transform-origin: 50% 0%;
+            transition: transform 0.1s cubic-bezier(0.1, 0, 0.1, 1), background 0.6s ease;
+        }
+
+        .pointer-mac.tick {
+            transform: translateX(-50%) rotate(-18deg);
+        }
+
+        .center-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 66px;
+            height: 66px;
+            background: white;
+            border-radius: 50%;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            color: #1d1d1f;
+            font-weight: 800;
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            border: 4px solid rgba(255,255,255,0.8);
+        }
+
+        @keyframes idle-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .idle-spinning #wheel-canvas {
+            animation: idle-spin 160s linear infinite;
+        }
+
+        textarea {
+            resize: none;
+            background: rgba(255, 255, 255, 0.5) !important;
+            border: 1px solid var(--border-color) !important;
+            color: var(--text-main) !important;
+            font-family: 'Noto Sans Thai', sans-serif;
+            transition: all 0.4s ease;
+        }
+
+        .dark textarea {
+            background: rgba(0, 0, 0, 0.3) !important;
+        }
+
+        textarea:focus {
+            border-color: #ff6b3d !important;
+            box-shadow: 0 0 0 5px rgba(255, 107, 61, 0.12) !important;
+            outline: none;
+        }
+
+        .btn-primary {
+            background: var(--text-main);
+            color: var(--bg-base);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.95;
+            transform: translateY(-3px) scale(1.03);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18);
+        }
+
+        #result-overlay {
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 100;
+        }
+        #result-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+            backdrop-filter: blur(35px);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); }
+    </style>
+</head>
+<body>
+
+    <div class="ambient-bg"></div>
+
+    <div class="macos-glass w-full max-w-6xl p-6 md:p-14 relative m-4">
+        <header class="flex justify-between items-center mb-14">
+            <div class="flex items-center gap-4">
+                <!-- Icon removed as requested -->
+                <div>
+                    <h1 class="text-4xl font-bold tracking-tight mb-1 text-[#1d1d1f] dark:text-[#f5f5f7]">หมุนติ๊วๆ</h1>
+                    <p class="opacity-50 text-sm font-medium tracking-wide">สุ่มชื่อ สุ่มใจ ใครจะโดนคนถัดไป! ✨</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="toggleFullscreen()" class="w-12 h-12 rounded-full macos-card flex items-center justify-center hover:scale-110 active:scale-95 transition-all shadow-sm" title="เต็มหน้าจอ">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                </button>
+                <button onclick="toggleSound()" id="sound-toggle-btn" class="w-12 h-12 rounded-full macos-card flex items-center justify-center hover:scale-110 active:scale-95 transition-all shadow-sm" title="เปิด/ปิดเสียง">
+                    <svg id="sound-on-icon" class="block" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5zM19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                    <svg id="sound-off-icon" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6m0-6l6 6"/></svg>
+                </button>
+                <button onclick="toggleTheme()" class="w-12 h-12 rounded-full macos-card flex items-center justify-center hover:scale-110 active:scale-95 transition-all shadow-sm" title="สลับโหมด">
+                    <svg id="theme-sun" class="hidden dark:block text-orange-200" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg id="theme-moon" class="block dark:hidden text-indigo-600" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
+            <!-- วงล้อ (ซ้าย) -->
+            <div class="lg:col-span-7 flex flex-col items-center justify-center order-2 lg:order-1">
+                <div id="wheel-container" class="idle-spinning">
+                    <div class="pointer-mac"></div>
+                    <div class="center-dot" id="state-text">พร้อม!</div>
+                    <canvas id="wheel-canvas" width="560" height="560"></canvas>
+                </div>
+                <div class="mt-16">
+                    <button id="spin-btn" onclick="spin()" class="px-28 py-6 btn-primary rounded-full text-2xl font-bold tracking-tight transition-all active:scale-95">
+                        กดหมุนติ๊วๆ เลย!
+                    </button>
+                </div>
+            </div>
+
+            <!-- คอนโทรล (ขวา) -->
+            <div class="lg:col-span-5 space-y-10 order-1 lg:order-2">
+                <div class="macos-card p-10 border-black/10">
+                    <div class="flex justify-between items-center mb-8">
+                        <label class="text-[14px] font-bold opacity-40 uppercase tracking-[0.1em]">รายการชื่อทั้งหมด</label>
+                        <span id="item-count" class="text-[11px] bg-black/10 dark:bg-white/10 px-3 py-1.5 rounded-full opacity-70 font-bold">0 รายการ</span>
+                    </div>
+                    <textarea id="name-input" oninput="saveData()" rows="10" class="w-full p-6 rounded-3xl mb-8 focus:outline-none text-[16px] leading-relaxed transition-all shadow-inner" placeholder="ใส่ชื่อบรรทัดละคนนะจ๊ะ..."></textarea>
+                    
+                    <div class="grid grid-cols-2 gap-5">
+                        <button onclick="updateWheel()" class="py-4 rounded-2xl font-bold border border-black/10 dark:border-white/15 text-sm shadow-sm hover:bg-black/5 dark:hover:bg-white/5 transition-all">
+                            อัปเดตวงล้อ
+                        </button>
+                        <button onclick="shuffleNames()" class="py-4 rounded-2xl font-bold border border-black/10 dark:border-white/15 text-sm shadow-sm hover:bg-black/5 dark:hover:bg-white/5 transition-all">
+                            สลับตำแหน่ง
+                        </button>
+                    </div>
+                </div>
+
+                <div class="px-6">
+                    <h3 class="text-[12px] font-bold opacity-30 uppercase tracking-[0.2em] mb-6 text-center">ประวัติคนดวงดี</h3>
+                    <div id="history-list" class="space-y-4 max-h-44 overflow-y-auto pr-3 custom-scrollbar">
+                        <p class="text-xs opacity-20 italic text-center">ยังไม่มีประวัติการสุ่มจ้า...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าต่างผลลัพธ์ -->
+    <div id="result-overlay" class="fixed inset-0 bg-black/30 flex items-center justify-center">
+        <div class="macos-glass p-2 w-[440px] shadow-2xl scale-95" id="result-modal">
+            <div class="bg-white dark:bg-[#1a1a1e] rounded-[34px] p-14 text-center border border-black/5 dark:border-white/10 transition-colors duration-600">
+                <div class="w-20 h-20 bg-peach-50 dark:bg-peach-600/20 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
+                    <svg class="h-10 w-10 text-peach-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+                </div>
+                <span class="inline-block text-[12px] font-bold tracking-[0.2em] opacity-40 uppercase mb-4 text-peach-600">ผู้โชคดีคือ...!</span>
+                <h2 id="result-name" class="text-5xl font-bold mb-12 break-words leading-tight tracking-tight">LABEL</h2>
+                
+                <div class="space-y-5">
+                    <button onclick="closeResult(false)" class="w-full py-5 btn-primary rounded-3xl font-bold text-lg transition-all shadow-xl active:scale-95">
+                        โอเค ไปต่อ!
+                    </button>
+                    <button onclick="closeResult(true)" class="w-full py-4 text-red-500/80 rounded-2xl font-medium text-[14px] hover:bg-red-50 dark:hover:bg-red-500/10 transition-all">
+                        ลบชื่อนี้ออกจากลิสต์
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheel-canvas');
+        const ctx = canvas.getContext('2d');
+        const nameInput = document.getElementById('name-input');
+        const spinBtn = document.getElementById('spin-btn');
+        const resultOverlay = document.getElementById('result-overlay');
+        const resultNameDisplay = document.getElementById('result-name');
+        const historyList = document.getElementById('history-list');
+        const wheelContainer = document.getElementById('wheel-container');
+        const stateText = document.getElementById('state-text');
+        const pointer = document.querySelector('.pointer-mac');
+        const itemCountBadge = document.getElementById('item-count');
+
+        let names = [];
+        let historyArr = [];
+        let lastWinner = "";
+        let currentRotation = 0;
+        let isSpinning = false;
+        let isSoundEnabled = true;
+        
+        const colors = [
+            '#ff8a5c', '#ff9a76', '#ffd8b1', '#ffbe76', 
+            '#ff6b3d', '#ffc296', '#ffadad', '#ffd56b'
+        ];
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function playTickSound() {
+            if (!isSoundEnabled) return;
+            if (!audioCtx) audioCtx = new AudioContext();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(900, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.04);
+            gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.005, audioCtx.currentTime + 0.04);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.04);
+        }
+
+        function toggleSound() {
+            isSoundEnabled = !isSoundEnabled;
+            document.getElementById('sound-on-icon').classList.toggle('hidden', !isSoundEnabled);
+            document.getElementById('sound-off-icon').classList.toggle('hidden', isSoundEnabled);
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {});
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('magic-wheel-names-v2', nameInput.value);
+            updateItemCount();
+        }
+
+        function loadData() {
+            const savedNames = localStorage.getItem('magic-wheel-names-v2');
+            const savedHistory = localStorage.getItem('magic-wheel-history-v2');
+            if (savedNames) {
+                nameInput.value = savedNames;
+            } else {
+                nameInput.value = ["ส้มตำ", "ข้าวมันไก่", "กะเพรา", "ชาบู", "ซูชิ", "เบอร์เกอร์", "พิซซ่า", "ต้มยำ"].join('\n');
+            }
+            if (savedHistory) {
+                historyArr = JSON.parse(savedHistory);
+                renderHistory();
+            }
+            updateWheel();
+        }
+
+        function updateItemCount() {
+            const lines = nameInput.value.trim().split('\n').filter(l => l.trim() !== '');
+            itemCountBadge.innerText = `${lines.length} รายการ`;
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.contains('dark');
+            html.classList.toggle('dark', !isDark);
+            html.classList.toggle('light', isDark);
+            setTimeout(drawWheel, 100);
+        }
+
+        function drawWheel() {
+            const itemCount = names.length;
+            updateItemCount();
+            if (itemCount === 0) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
+
+            const arcSize = (2 * Math.PI) / itemCount;
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 12;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            names.forEach((name, i) => {
+                const angle = i * arcSize;
+                ctx.beginPath();
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + arcSize);
+                ctx.lineTo(centerX, centerY);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "white";
+                ctx.font = "600 18px 'Noto Sans Thai', 'Outfit', sans-serif";
+                ctx.shadowColor = "rgba(0,0,0,0.15)";
+                ctx.shadowBlur = 5;
+                let displayText = name.length > 22 ? name.substring(0, 19) + '...' : name;
+                ctx.fillText(displayText.toUpperCase(), radius - 50, 7);
+                ctx.restore();
+            });
+        }
+
+        function updateWheel() {
+            const val = nameInput.value.trim();
+            names = val ? val.split('\n').filter(n => n.trim() !== '') : [];
+            drawWheel();
+        }
+
+        function shuffleNames() {
+            if (isSpinning) return;
+            names.sort(() => Math.random() - 0.5);
+            nameInput.value = names.join('\n');
+            saveData();
+            drawWheel();
+        }
+
+        function getCurrentRotationAngle() {
+            const style = window.getComputedStyle(canvas);
+            const matrix = new WebKitCSSMatrix(style.transform);
+            const angle = Math.round(Math.atan2(matrix.b, matrix.a) * (180/Math.PI));
+            return angle < 0 ? angle + 360 : angle;
+        }
+
+        function spin() {
+            if (isSpinning || names.length === 0) return;
+            const startAngle = getCurrentRotationAngle();
+            wheelContainer.classList.remove('idle-spinning');
+            canvas.style.animation = 'none';
+            canvas.style.transform = `rotate(${startAngle}deg)`;
+            
+            setTimeout(() => {
+                isSpinning = true;
+                spinBtn.disabled = true;
+                wheelContainer.classList.add('spinning-active');
+                stateText.innerText = "หมุนๆๆ!";
+                const extraDegrees = Math.floor(Math.random() * 360);
+                const totalSpins = 14 + Math.floor(Math.random() * 6);
+                const totalRotation = (totalSpins * 360) + extraDegrees;
+                canvas.style.transition = 'transform 9s cubic-bezier(0.1, 0, 0, 1)';
+                currentRotation = startAngle + totalRotation; 
+                canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+                let lastArcIndex = -1;
+                const tickerInterval = setInterval(() => {
+                    if (!isSpinning) { clearInterval(tickerInterval); return; }
+                    const currentAngle = getCurrentRotationAngle();
+                    const arcSize = 360 / names.length;
+                    const currentIndex = Math.floor(((360 - (currentAngle % 360)) + 270) % 360 / arcSize);
+                    if (currentIndex !== lastArcIndex) {
+                        lastArcIndex = currentIndex;
+                        pointer.classList.add('tick');
+                        playTickSound();
+                        setTimeout(() => pointer.classList.remove('tick'), 70);
+                    }
+                }, 16);
+
+                setTimeout(() => {
+                    isSpinning = false;
+                    spinBtn.disabled = false;
+                    wheelContainer.classList.remove('spinning-active');
+                    const winnerIndex = Math.floor((((360 - (currentRotation % 360)) + 270) % 360) / (360 / names.length));
+                    lastWinner = names[winnerIndex];
+                    showResult(lastWinner);
+                }, 9000);
+            }, 50);
+        }
+
+        function showResult(name) {
+            resultNameDisplay.innerText = name;
+            resultOverlay.classList.add('active');
+            stateText.innerText = "เย้!";
+            confetti({ particleCount: 200, spread: 100, origin: { y: 0.6 }, colors: colors, gravity: 1.2, scalar: 1.1 });
+            const winTime = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            historyArr.unshift({name, time: winTime});
+            if (historyArr.length > 20) historyArr.pop();
+            localStorage.setItem('magic-wheel-history-v2', JSON.stringify(historyArr));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            if (historyArr.length === 0) {
+                historyList.innerHTML = '<p class="text-xs opacity-20 italic text-center">ยังไม่มีประวัติการสุ่มจ้า...</p>';
+                return;
+            }
+            historyList.innerHTML = historyArr.map(item => `
+                <div class="macos-card p-5 px-6 rounded-2xl text-[14px] flex justify-between items-center border border-black/5 dark:border-white/5 shadow-sm">
+                    <span class="font-medium">${item.name}</span>
+                    <span class="opacity-30 text-[10px] font-bold uppercase tracking-wider">${item.time}</span>
+                </div>
+            `).join('');
+        }
+
+        function closeResult(removeWinner = false) {
+            resultOverlay.classList.remove('active');
+            if (removeWinner) {
+                const index = names.indexOf(lastWinner);
+                if (index > -1) { names.splice(index, 1); nameInput.value = names.join('\n'); saveData(); drawWheel(); }
+            }
+            stateText.innerText = "เริ่ม!";
+            canvas.style.transition = 'none';
+            wheelContainer.classList.add('idle-spinning');
+        }
+
+        window.onload = () => { loadData(); document.fonts.ready.then(() => { drawWheel(); }); };
+    </script>
+</body>
+</html>
